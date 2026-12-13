@@ -290,6 +290,23 @@ button, input {
   transform: none;
 }
 
+/* ปุ่มยกเลิกการแก้ไข */
+
+.cancel-btn {
+  background: #f0f0f5;
+  color: #55556b;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 17px;
+  font-size: 13px;
+  cursor: pointer;
+  margin-top: 29px;
+}
+
+.cancel-btn:hover {
+  background: #e4e4ed;
+}
+
 .form-message {
   display: none;
   padding: 11px 14px;
@@ -415,11 +432,14 @@ tbody tr:hover {
   background: #faf9ff;
 }
 
-.col-id { width: 9%; }
-.col-item { width: 24%; }
-.col-borrower { width: 23%; }
-.col-status { width: 18%; }
-.col-date { width: 26%; }
+/* ปรับความกว้างคอลัมน์ */
+
+.col-id { width: 7%; }
+.col-item { width: 18%; }
+.col-borrower { width: 17%; }
+.col-status { width: 13%; }
+.col-date { width: 22%; }
+.col-action { width: 23%; }
 
 .item-name {
   font-weight: 600;
@@ -454,6 +474,51 @@ tbody tr:hover {
   text-align: center;
   padding: 38px 15px;
   color: var(--muted);
+}
+
+/* ปุ่มจัดการรายการ */
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.action-btn {
+  border: none;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: .2s;
+  white-space: nowrap;
+}
+
+.action-btn:hover {
+  transform: translateY(-1px);
+  opacity: .85;
+}
+
+.edit-btn {
+  background: #eeeaff;
+  color: #6855e8;
+}
+
+.return-btn {
+  background: #e1f8eb;
+  color: #16875b;
+}
+
+.delete-btn {
+  background: #fff0f0;
+  color: #dc2626;
+}
+
+.action-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* ERROR */
@@ -536,6 +601,11 @@ tbody tr:hover {
     margin-top: 10px;
   }
 
+  .cancel-btn {
+    width: 100%;
+    margin-top: 5px;
+  }
+
   .table-head {
     align-items: stretch;
     padding: 17px;
@@ -555,7 +625,7 @@ tbody tr:hover {
   }
 
   table {
-    min-width: 620px;
+    min-width: 850px;
     table-layout: fixed;
   }
 
@@ -593,14 +663,12 @@ tbody tr:hover {
   <nav class="navbar">
 
     <div class="brand">
-
       <div class="logo">▣</div>
 
       <div>
         <div class="brand-name">Borrowly.</div>
         <div class="brand-sub">EQUIPMENT MANAGEMENT SYSTEM</div>
       </div>
-
     </div>
 
     <div class="online">
@@ -654,13 +722,15 @@ tbody tr:hover {
 
   </section>
 
-  <!-- ADD BORROW FORM -->
+  <!-- ADD / EDIT FORM -->
 
-  <section class="form-card">
+  <section class="form-card" id="formCard">
 
-    <div class="form-title">✚ เพิ่มรายการยืมอุปกรณ์</div>
+    <div class="form-title" id="formTitle">
+      ✚ เพิ่มรายการยืมอุปกรณ์
+    </div>
 
-    <div class="form-subtitle">
+    <div class="form-subtitle" id="formSubtitle">
       กรอกข้อมูลเพื่อเพิ่มรายการใหม่เข้าสู่ระบบ
     </div>
 
@@ -700,6 +770,18 @@ tbody tr:hover {
 
       <button type="submit" class="save-btn" id="saveBtn">
         ✚ บันทึกข้อมูล
+      </button>
+
+      <!-- ปุ่มยกเลิก แสดงเฉพาะตอนแก้ไข -->
+
+      <button
+        type="button"
+        class="cancel-btn"
+        id="cancelEditBtn"
+        hidden
+        onclick="cancelEdit()"
+      >
+        ยกเลิก
       </button>
 
     </form>
@@ -764,13 +846,14 @@ tbody tr:hover {
             <th class="col-borrower">ผู้ยืม</th>
             <th class="col-status">สถานะ</th>
             <th class="col-date">วันที่สร้าง</th>
+            <th class="col-action">จัดการ</th>
           </tr>
         </thead>
 
         <tbody id="tableBody">
 
           <tr>
-            <td colspan="5" class="state-message">
+            <td colspan="6" class="state-message">
               กำลังโหลดข้อมูล...
             </td>
           </tr>
@@ -797,11 +880,15 @@ const SUPABASE_REST_URL =
   'https://mutdyaqymshdlhhucwhz.supabase.co/rest/v1/';
 
 const SUPABASE_ANON_KEY =
-  'sb_publishable_L1-6GdTit80Xt7BB2DDOGg_O_jNFn1-';
+  'sb_publishable_L1-6GdTit80Xt7BB2DDOGg_o_jNFn1-';
 
 const TABLE_NAME = 'borrow';
 
 let allData = [];
+
+/* ตัวแปรเก็บ ID ของรายการที่กำลังแก้ไข */
+
+let editingId = null;
 
 /* ELEMENTS */
 
@@ -818,6 +905,10 @@ const itemError = document.getElementById('itemError');
 const borrowerError = document.getElementById('borrowerError');
 const saveBtn = document.getElementById('saveBtn');
 const formMessage = document.getElementById('formMessage');
+
+const formTitle = document.getElementById('formTitle');
+const formSubtitle = document.getElementById('formSubtitle');
+const cancelEditBtn = document.getElementById('cancelEditBtn');
 
 /* ERROR */
 
@@ -936,6 +1027,22 @@ function getStatusBadge(status) {
 
 }
 
+/* ตรวจสอบว่าคืนอุปกรณ์แล้วหรือยัง */
+
+function isReturned(status) {
+
+  const lower = String(status || '').toLowerCase();
+
+  return (
+
+    lower.includes('return') ||
+    lower.includes('คืน') ||
+    lower === 'completed'
+
+  );
+
+}
+
 /* UPDATE STATISTICS */
 
 function updateStats(data) {
@@ -986,7 +1093,7 @@ function renderTable(data) {
 
       <tr>
 
-        <td colspan="5" class="state-message">
+        <td colspan="6" class="state-message">
 
           📭 ไม่พบรายการข้อมูล
 
@@ -1021,6 +1128,42 @@ function renderTable(data) {
       <td>${getStatusBadge(row.status)}</td>
 
       <td>${formatDate(row.created_at)}</td>
+
+      <td>
+
+        <div class="row-actions">
+
+          <button
+            type="button"
+            class="action-btn edit-btn"
+            data-action="edit"
+            data-id="${escapeHTML(row.id)}"
+          >
+            ✏️ แก้ไข
+          </button>
+
+          <button
+            type="button"
+            class="action-btn return-btn"
+            data-action="return"
+            data-id="${escapeHTML(row.id)}"
+            ${isReturned(row.status) ? 'disabled' : ''}
+          >
+            ✓ ${isReturned(row.status) ? 'คืนแล้ว' : 'คืนแล้ว'}
+          </button>
+
+          <button
+            type="button"
+            class="action-btn delete-btn"
+            data-action="delete"
+            data-id="${escapeHTML(row.id)}"
+          >
+            🗑 ลบ
+          </button>
+
+        </div>
+
+      </td>
 
     </tr>
 
@@ -1078,7 +1221,7 @@ async function fetchBorrowData() {
 
     <tr>
 
-      <td colspan="5" class="state-message">
+      <td colspan="6" class="state-message">
 
         กำลังโหลดข้อมูล...
 
@@ -1170,7 +1313,7 @@ async function fetchBorrowData() {
 
       <tr>
 
-        <td colspan="5" class="state-message">
+        <td colspan="6" class="state-message">
 
           ไม่สามารถแสดงข้อมูลได้
 
@@ -1191,7 +1334,7 @@ async function fetchBorrowData() {
 }
 
 /* ==================================
-   ADD NEW BORROW RECORD
+   ADD / EDIT BORROW RECORD
 ================================== */
 
 /* VALIDATE FORM */
@@ -1260,7 +1403,414 @@ function showFormMessage(message, type) {
 
 }
 
-/* INSERT DATA INTO SUPABASE */
+/* ==================================
+   EDIT MODE
+================================== */
+
+/* เปิดฟอร์มแก้ไขพร้อมข้อมูลเดิม */
+
+function editBorrow(id) {
+
+  const record = allData.find(row =>
+
+    String(row.id) === String(id)
+
+  );
+
+  if (!record) {
+
+    showError('ไม่พบรายการที่ต้องการแก้ไข');
+
+    return;
+
+  }
+
+  editingId = record.id;
+
+  itemInput.value = record.item || '';
+
+  borrowerInput.value = record.borrower || '';
+
+  clearFormErrors();
+
+  formMessage.className = 'form-message';
+
+  formTitle.textContent = '✏️ แก้ไขรายการยืมอุปกรณ์';
+
+  formSubtitle.textContent =
+    'แก้ไขข้อมูลรายการที่เลือก แล้วกดบันทึกการแก้ไข';
+
+  saveBtn.textContent = 'บันทึกการแก้ไข';
+
+  cancelEditBtn.hidden = false;
+
+  document.getElementById('formCard').scrollIntoView({
+
+    behavior: 'smooth',
+
+    block: 'center'
+
+  });
+
+}
+
+/* ยกเลิกการแก้ไข */
+
+function cancelEdit() {
+
+  editingId = null;
+
+  borrowForm.reset();
+
+  clearFormErrors();
+
+  formMessage.className = 'form-message';
+
+  formTitle.textContent = '✚ เพิ่มรายการยืมอุปกรณ์';
+
+  formSubtitle.textContent =
+    'กรอกข้อมูลเพื่อเพิ่มรายการใหม่เข้าสู่ระบบ';
+
+  saveBtn.textContent = '✚ บันทึกข้อมูล';
+
+  cancelEditBtn.hidden = true;
+
+}
+
+/* ==================================
+   UPDATE RECORD
+================================== */
+
+async function updateBorrow(id, item, borrower) {
+
+  const endpoint =
+
+    `${SUPABASE_REST_URL}${TABLE_NAME}` +
+    `?id=eq.${encodeURIComponent(String(id))}`;
+
+  const response = await fetch(endpoint, {
+
+    method: 'PATCH',
+
+    headers: {
+
+      'apikey': SUPABASE_ANON_KEY,
+
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+
+      'Content-Type': 'application/json',
+
+      'Accept': 'application/json',
+
+      'Prefer': 'return=minimal'
+
+    },
+
+    body: JSON.stringify({
+
+      item: item,
+
+      borrower: borrower
+
+    })
+
+  });
+
+  const responseText = await response.text();
+
+  let result = null;
+
+  try {
+
+    result = responseText ? JSON.parse(responseText) : null;
+
+  } catch {
+
+    // ไม่จำเป็นต้องมี JSON response
+    // เมื่อใช้ Prefer: return=minimal
+
+  }
+
+  if (!response.ok) {
+
+    throw new Error(
+
+      result?.message ||
+      result?.details ||
+      `HTTP ${response.status}: ${response.statusText}`
+
+    );
+
+  }
+
+}
+
+/* ==================================
+   RETURN RECORD
+================================== */
+
+async function returnBorrow(id) {
+
+  const record = allData.find(row =>
+
+    String(row.id) === String(id)
+
+  );
+
+  if (!record) {
+
+    showError('ไม่พบรายการที่ต้องการเปลี่ยนสถานะ');
+
+    return;
+
+  }
+
+  if (isReturned(record.status)) {
+
+    return;
+
+  }
+
+  const confirmed = confirm(
+
+    `ยืนยันการคืนอุปกรณ์?\n\n` +
+    `รายการ: ${record.item}\n` +
+    `ผู้ยืม: ${record.borrower}\n\n` +
+    `ระบบจะเปลี่ยนสถานะเป็น "คืนแล้ว"`
+
+  );
+
+  if (!confirmed) return;
+
+  clearError();
+
+  try {
+
+    const endpoint =
+
+      `${SUPABASE_REST_URL}${TABLE_NAME}` +
+      `?id=eq.${encodeURIComponent(String(id))}`;
+
+    const response = await fetch(endpoint, {
+
+      method: 'PATCH',
+
+      headers: {
+
+        'apikey': SUPABASE_ANON_KEY,
+
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+
+        'Content-Type': 'application/json',
+
+        'Accept': 'application/json',
+
+        'Prefer': 'return=minimal'
+
+      },
+
+      body: JSON.stringify({
+
+        status: 'คืนแล้ว'
+
+      })
+
+    });
+
+    const responseText = await response.text();
+
+    let result = null;
+
+    try {
+
+      result = responseText ? JSON.parse(responseText) : null;
+
+    } catch {
+
+      // ไม่จำเป็นต้องมี JSON response
+
+    }
+
+    if (!response.ok) {
+
+      throw new Error(
+
+        result?.message ||
+        result?.details ||
+        `HTTP ${response.status}: ${response.statusText}`
+
+      );
+
+    }
+
+    alert('✓ เปลี่ยนสถานะเป็นคืนแล้วสำเร็จ');
+
+    await fetchBorrowData();
+
+  } catch (error) {
+
+    console.error('Return Error:', error);
+
+    showError(
+
+      'ไม่สามารถเปลี่ยนสถานะการคืนได้',
+
+      error.message
+
+    );
+
+  }
+
+}
+
+/* ==================================
+   DELETE RECORD
+================================== */
+
+async function deleteBorrow(id) {
+
+  const record = allData.find(row =>
+
+    String(row.id) === String(id)
+
+  );
+
+  if (!record) {
+
+    showError('ไม่พบรายการที่ต้องการลบ');
+
+    return;
+
+  }
+
+  /* ยืนยันก่อนลบ */
+
+  const confirmed = confirm(
+
+    `⚠️ ยืนยันการลบรายการนี้หรือไม่?\n\n` +
+    `รายการ: ${record.item}\n` +
+    `ผู้ยืม: ${record.borrower}\n` +
+    `ID: ${record.id}\n\n` +
+    `เมื่อลบแล้วจะไม่สามารถกู้คืนข้อมูลได้`
+
+  );
+
+  if (!confirmed) return;
+
+  clearError();
+
+  try {
+
+    const endpoint =
+
+      `${SUPABASE_REST_URL}${TABLE_NAME}` +
+      `?id=eq.${encodeURIComponent(String(id))}`;
+
+    const response = await fetch(endpoint, {
+
+      method: 'DELETE',
+
+      headers: {
+
+        'apikey': SUPABASE_ANON_KEY,
+
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+
+        'Accept': 'application/json',
+
+        'Prefer': 'return=minimal'
+
+      }
+
+    });
+
+    const responseText = await response.text();
+
+    let result = null;
+
+    try {
+
+      result = responseText ? JSON.parse(responseText) : null;
+
+    } catch {
+
+      // ไม่จำเป็นต้องมี JSON response
+
+    }
+
+    if (!response.ok) {
+
+      throw new Error(
+
+        result?.message ||
+        result?.details ||
+        `HTTP ${response.status}: ${response.statusText}`
+
+      );
+
+    }
+
+    alert('✓ ลบรายการสำเร็จแล้ว');
+
+    /* โหลดข้อมูลใหม่หลังลบ */
+
+    await fetchBorrowData();
+
+  } catch (error) {
+
+    console.error('Delete Error:', error);
+
+    showError(
+
+      'ไม่สามารถลบรายการได้',
+
+      error.message
+
+    );
+
+  }
+
+}
+
+/* ==================================
+   TABLE ACTIONS
+================================== */
+
+/* ใช้ Event Delegation สำหรับปุ่มในแต่ละแถว */
+
+tableBody.addEventListener('click', function(event) {
+
+  const button = event.target.closest('button[data-action]');
+
+  if (!button || button.disabled) return;
+
+  const action = button.dataset.action;
+
+  const id = button.dataset.id;
+
+  if (action === 'edit') {
+
+    editBorrow(id);
+
+  }
+
+  else if (action === 'return') {
+
+    returnBorrow(id);
+
+  }
+
+  else if (action === 'delete') {
+
+    deleteBorrow(id);
+
+  }
+
+});
+
+/* ==================================
+   INSERT / UPDATE DATA
+================================== */
 
 borrowForm.addEventListener('submit', async function(event) {
 
@@ -1282,99 +1832,149 @@ borrowForm.addEventListener('submit', async function(event) {
 
   saveBtn.disabled = true;
 
-  saveBtn.textContent = 'กำลังบันทึก...';
+  cancelEditBtn.disabled = true;
+
+  saveBtn.textContent = editingId !== null
+    ? 'กำลังแก้ไข...'
+    : 'กำลังบันทึก...';
 
   try {
 
-    const endpoint =
-      `${SUPABASE_REST_URL}${TABLE_NAME}`;
+    /* กรณีแก้ไขข้อมูล */
 
-    const response = await fetch(endpoint, {
+    if (editingId !== null) {
 
-      method: 'POST',
+      const currentId = editingId;
 
-      headers: {
+      await updateBorrow(currentId, item, borrower);
 
-        'apikey': SUPABASE_ANON_KEY,
+      cancelEdit();
 
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      showFormMessage(
 
-        'Content-Type': 'application/json',
+        '✓ แก้ไขข้อมูลสำเร็จแล้ว กำลังโหลดรายการใหม่...',
 
-        'Accept': 'application/json',
-
-        'Prefer': 'return=minimal'
-
-      },
-
-      body: JSON.stringify({
-
-        item: item,
-
-        borrower: borrower,
-
-        status: 'ยืมอยู่'
-
-      })
-
-    });
-
-    const responseText = await response.text();
-
-    let result = null;
-
-    try {
-
-      result = responseText ? JSON.parse(responseText) : null;
-
-    } catch {
-
-      // ไม่จำเป็นต้องมี JSON response
-      // เมื่อใช้ Prefer: return=minimal
-
-    }
-
-    if (!response.ok) {
-
-      throw new Error(
-
-        result?.message ||
-        result?.details ||
-        `HTTP ${response.status}: ${response.statusText}`
+        'success'
 
       );
 
+      await fetchBorrowData();
+
     }
 
-    // บันทึกสำเร็จ
+    /* กรณีเพิ่มข้อมูลใหม่ */
 
-    borrowForm.reset();
+    else {
 
-    clearFormErrors();
+      const endpoint =
+        `${SUPABASE_REST_URL}${TABLE_NAME}`;
 
-    showFormMessage(
-      '✓ บันทึกข้อมูลสำเร็จแล้ว กำลังโหลดรายการใหม่...',
-      'success'
-    );
+      const response = await fetch(endpoint, {
 
-    // โหลดข้อมูลใหม่จาก Supabase
+        method: 'POST',
 
-    await fetchBorrowData();
+        headers: {
+
+          'apikey': SUPABASE_ANON_KEY,
+
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+
+          'Content-Type': 'application/json',
+
+          'Accept': 'application/json',
+
+          'Prefer': 'return=minimal'
+
+        },
+
+        body: JSON.stringify({
+
+          item: item,
+
+          borrower: borrower,
+
+          status: 'ยืมอยู่'
+
+        })
+
+      });
+
+      const responseText = await response.text();
+
+      let result = null;
+
+      try {
+
+        result = responseText ? JSON.parse(responseText) : null;
+
+      } catch {
+
+        // ไม่จำเป็นต้องมี JSON response
+        // เมื่อใช้ Prefer: return=minimal
+
+      }
+
+      if (!response.ok) {
+
+        throw new Error(
+
+          result?.message ||
+          result?.details ||
+          `HTTP ${response.status}: ${response.statusText}`
+
+        );
+
+      }
+
+      // บันทึกสำเร็จ
+
+      borrowForm.reset();
+
+      clearFormErrors();
+
+      showFormMessage(
+
+        '✓ บันทึกข้อมูลสำเร็จแล้ว กำลังโหลดรายการใหม่...',
+
+        'success'
+
+      );
+
+      // โหลดข้อมูลใหม่จาก Supabase
+
+      await fetchBorrowData();
+
+    }
 
   } catch (error) {
 
-    console.error('Insert Error:', error);
+    console.error('Save Error:', error);
 
     showFormMessage(
-      'ไม่สามารถบันทึกข้อมูลได้: ' + error.message,
+
+      (editingId !== null
+        ? 'ไม่สามารถแก้ไขข้อมูลได้: '
+        : 'ไม่สามารถบันทึกข้อมูลได้: ') + error.message,
+
       'error'
+
     );
 
   } finally {
 
     saveBtn.disabled = false;
 
-    saveBtn.textContent = '✚ บันทึกข้อมูล';
+    cancelEditBtn.disabled = false;
+
+    if (editingId !== null) {
+
+      saveBtn.textContent = 'บันทึกการแก้ไข';
+
+    } else {
+
+      saveBtn.textContent = '✚ บันทึกข้อมูล';
+
+    }
 
   }
 
